@@ -1,0 +1,37 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync meta branch from MetaCubeX/meta-rules-dat
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init /tmp/sync-repo
+          cd /tmp/sync-repo
+          git remote add upstream https://github.com/MetaCubeX/meta-rules-dat.git
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+
+          UPSTREAM_SHA=$(git ls-remote upstream refs/heads/meta | awk '{print $1}')
+          ORIGIN_SHA=$(git ls-remote origin refs/heads/meta | awk '{print $1}')
+
+          echo "Upstream meta: ${UPSTREAM_SHA}"
+          echo "Origin meta:   ${ORIGIN_SHA:-<none>}"
+
+          if [ -n "$UPSTREAM_SHA" ] && [ "$UPSTREAM_SHA" = "$ORIGIN_SHA" ]; then
+            echo "meta is already up to date."
+            exit 0
+          fi
+
+          git fetch --depth=1 upstream meta
+          git push --force origin FETCH_HEAD:refs/heads/meta
+          echo "Synced meta to ${UPSTREAM_SHA}."
